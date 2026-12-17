@@ -1,0 +1,3 @@
+# More headroom for heavy builds or data work.
+cpus: 4
+memory: "8G"

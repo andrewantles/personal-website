@@ -1,0 +1,2 @@
+# No network at all, in or out. For untrusted code or reproducible builds.
+network: none

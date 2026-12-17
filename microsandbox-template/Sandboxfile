@@ -1,0 +1,54 @@
+# Sandboxfile: the base config for every session microVM.
+# Every session reads this file first; profiles/*.yaml and the per-session
+# overlay written by msbx.py are layered on top (later files win).
+# Reference: https://docs.microsandbox.dev/cli/configuration
+
+# OCI image the VM boots from. Any Docker Hub / GHCR image works.
+image: "python:3.12-slim"
+pull_policy: missing        # pull once, then reuse the local cache
+
+# Resources are ceilings, not reservations: an idle VM uses far less.
+cpus: 2
+memory: "2G"
+
+# Safety nets so a forgotten session can't run forever.
+max_duration: "8h"          # hard cap on VM lifetime
+idle_timeout: "30m"         # stop after 30 min with no activity
+
+# Guest runtime.
+workdir: "/workspace"       # msbx.py mounts the session's host folder here
+shell: "/bin/bash"
+security: restricted        # no_new_privs, nosuid/nodev on user mounts
+
+env:
+  PYTHONUNBUFFERED: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+# Every VM made from this template carries this label, so
+# `msbx.py ls` / `msbx.py prune` can find them all.
+labels:
+  template: "msbx"
+
+# Outbound network: public internet only. Private ranges, loopback,
+# link-local and cloud metadata endpoints are blocked by the "public" policy.
+# Add an `allow:` list to switch to deny-by-default egress.
+network:
+  policy: public
+
+# Secrets never enter the VM. The guest sees a placeholder; the host proxy
+# swaps in the real value only on requests to the allowed hosts.
+# Uncomment and export the variable on the host before `msbx.py up`.
+# secrets:
+#   GITHUB_TOKEN:
+#     allow: ["api.github.com"]
+
+# Named scripts land in /.msb/scripts (on PATH inside the VM).
+# Run one with:  python msbx.py exec <session> -- bootstrap
+scripts:
+  bootstrap: |
+    set -euo pipefail
+    if [ -f requirements.txt ]; then
+      python -m venv .venv
+      .venv/bin/pip install -q -r requirements.txt
+    fi
+    echo "bootstrap done"
