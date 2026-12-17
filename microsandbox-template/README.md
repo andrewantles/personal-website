@@ -64,7 +64,7 @@ Files the VM writes to `/workspace` appear on the host in `sessions/<name>/works
 1. **Unique name.** `msbx-<date>-<time>-<4 hex>`, so sessions never collide and sort by start time.
 2. **Per-session overlay.** `msbx.py` writes `sessions/<name>/session.yaml` with the workspace mount and the labels `template=msbx` and `session=<name>`. The mount lives in YAML, not in a `-v SRC:DST` flag, because a Windows drive colon (`C:\...`) would be misread in a colon-separated flag. Relative paths in a config file resolve against that file, so the default mount is just `./workspace`.
 3. **Config stack.** `msb create --file Sandboxfile [--conf profiles/X.yaml ...] --conf session.yaml --name <name>`. Each later file overrides only the fields it sets.
-4. **Lifecycle.** `session` wraps the run in `try/finally`, so `msb rm --force <name>` runs on success, failure and Ctrl+C. If a crash skips that, `idle_timeout` (30 min) and `max_duration` (8 h) in the Sandboxfile stop the VM, and `prune` deletes everything carrying the `template=msbx` label.
+4. **Lifecycle.** VMs never stop on their own: there is no idle or lifetime limit (microsandbox's default). `up` leaves a VM running until you run `down`. `session` is the one-shot form: it wraps the run in `try/finally`, so `msb rm --force <name>` runs on success, failure and Ctrl+C. Use `up` instead if you want the VM to keep running. If anything is left behind, `ls` finds it and `prune` deletes everything carrying the `template=msbx` label. To add automatic shutdown later, uncomment `max_duration` / `idle_timeout` in the Sandboxfile.
 
 ## Security defaults in the Sandboxfile
 
@@ -78,6 +78,7 @@ Files the VM writes to `/workspace` appear on the host in `sessions/<name>/works
 - **New profile:** drop `profiles/<name>.yaml` containing only the fields to change, then pass `-p <name>`.
 - **Setup steps:** add named shell snippets under `scripts:`. They are installed on the VM's `PATH`, so you run one by name (`-- bootstrap`).
 - **Faster repeat starts:** prepare a VM once, snapshot it (`msb snap create --sandbox <name> --name ready`), and point the image at it (`image: { snapshot: "ready" }`). See [Warm Workers](https://docs.microsandbox.dev/how-to/sandboxing/warm-workers).
+- **Auto-shutdown (off by default):** uncomment `idle_timeout` and/or `max_duration` in the Sandboxfile, or put them in a profile so only some sessions get them.
 - **Validate after edits:** `msb check sandboxfile Sandboxfile`.
 
 ## Notes
